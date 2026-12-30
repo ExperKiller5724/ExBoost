@@ -166,38 +166,91 @@ fn setup_fonts(ctx: &egui::Context) {
 fn configure_style(ctx: &egui::Context) {
     setup_fonts(ctx);
     let mut visuals = egui::Visuals::dark();
-    visuals.window_fill = Color32::from_rgb(13, 8, 28);
+    // Deep dark indigo-violet canvas matching reference (#181728)
+    visuals.window_fill = Color32::from_rgb(22, 21, 38);
     visuals.panel_fill = Color32::TRANSPARENT;
-    visuals.faint_bg_color = Color32::from_rgba_unmultiplied(36, 22, 66, 155);
-    visuals.extreme_bg_color = Color32::from_rgba_unmultiplied(18, 11, 36, 195);
+    visuals.faint_bg_color = Color32::from_rgba_unmultiplied(32, 30, 56, 210);
+    visuals.extreme_bg_color = Color32::from_rgba_unmultiplied(18, 17, 32, 230);
 
-    // Purple Liquid Glass styling
-    visuals.widgets.noninteractive.bg_fill = Color32::from_rgba_unmultiplied(28, 18, 52, 165);
-    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(216, 180, 254, 34));
-    visuals.widgets.noninteractive.rounding = Rounding::same(12.0);
+    visuals.widgets.noninteractive.bg_fill = Color32::from_rgba_unmultiplied(31, 29, 54, 215);
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(168, 85, 247, 50));
+    visuals.widgets.noninteractive.rounding = Rounding::same(14.0);
 
-    visuals.widgets.inactive.bg_fill = Color32::from_rgba_unmultiplied(255, 255, 255, 18);
-    visuals.widgets.inactive.weak_bg_fill = Color32::from_rgba_unmultiplied(255, 255, 255, 14);
-    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(216, 180, 254, 36));
-    visuals.widgets.inactive.rounding = Rounding::same(10.0);
+    visuals.widgets.inactive.bg_fill = Color32::from_rgba_unmultiplied(40, 37, 68, 190);
+    visuals.widgets.inactive.weak_bg_fill = Color32::from_rgba_unmultiplied(38, 35, 65, 175);
+    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(192, 132, 252, 48));
+    visuals.widgets.inactive.rounding = Rounding::same(12.0);
 
-    visuals.widgets.hovered.bg_fill = Color32::from_rgba_unmultiplied(168, 85, 247, 52);
-    visuals.widgets.hovered.weak_bg_fill = Color32::from_rgba_unmultiplied(168, 85, 247, 42);
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(216, 180, 254, 155));
-    visuals.widgets.hovered.rounding = Rounding::same(10.0);
+    visuals.widgets.hovered.bg_fill = Color32::from_rgba_unmultiplied(98, 46, 185, 150);
+    visuals.widgets.hovered.weak_bg_fill = Color32::from_rgba_unmultiplied(98, 46, 185, 130);
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 44, 223, 165));
+    visuals.widgets.hovered.rounding = Rounding::same(12.0);
 
-    visuals.widgets.active.bg_fill = Color32::from_rgba_unmultiplied(147, 51, 234, 225);
-    visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(243, 232, 255, 150));
-    visuals.widgets.active.rounding = Rounding::same(10.0);
+    visuals.widgets.active.bg_fill = Color32::from_rgb(138, 43, 226);
+    visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, Color32::from_rgb(255, 150, 245));
+    visuals.widgets.active.rounding = Rounding::same(12.0);
 
-    visuals.selection.bg_fill = Color32::from_rgba_unmultiplied(168, 85, 247, 205);
-    visuals.selection.stroke = Stroke::new(1.0_f32, Color32::from_rgb(233, 213, 255));
+    visuals.selection.bg_fill = Color32::from_rgba_unmultiplied(168, 52, 242, 220);
+    visuals.selection.stroke = Stroke::new(1.0_f32, Color32::from_rgb(255, 180, 248));
 
     let mut style = (*ctx.style()).clone();
     style.spacing.button_padding = Vec2::new(14.0, 8.0);
     style.spacing.item_spacing = Vec2::new(10.0, 8.0);
     style.visuals = visuals;
     ctx.set_style(style);
+}
+
+fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
+    let t = t.clamp(0.0, 1.0);
+    Color32::from_rgba_unmultiplied(
+        (a.r() as f32 * (1.0 - t) + b.r() as f32 * t) as u8,
+        (a.g() as f32 * (1.0 - t) + b.g() as f32 * t) as u8,
+        (a.b() as f32 * (1.0 - t) + b.b() as f32 * t) as u8,
+        (a.a() as f32 * (1.0 - t) + b.a() as f32 * t) as u8,
+    )
+}
+
+fn paint_gradient_rect(painter: &egui::Painter, rect: egui::Rect, tl: Color32, br: Color32, rounding: f32) {
+    // Draw clean rounded background using horizontal strip mesh so corners stay smooth
+    let steps = 16usize;
+    for i in 0..steps {
+        let t0 = i as f32 / steps as f32;
+        let t1 = (i + 1) as f32 / steps as f32;
+        let x0 = rect.left() + rect.width() * t0;
+        let x1 = rect.left() + rect.width() * t1;
+        let c = lerp_color(tl, br, (t0 + t1) * 0.5);
+        let sub = egui::Rect::from_min_max(egui::pos2(x0, rect.top()), egui::pos2(x1, rect.bottom()));
+        let r = if i == 0 {
+            Rounding { nw: rounding, sw: rounding, ne: 0.0, se: 0.0 }
+        } else if i + 1 == steps {
+            Rounding { nw: 0.0, sw: 0.0, ne: rounding, se: rounding }
+        } else {
+            Rounding::ZERO
+        };
+        painter.rect_filled(sub, r, c);
+    }
+}
+
+fn gradient_button(ui: &mut egui::Ui, text: &str, c_start: Color32, c_end: Color32, min_size: Vec2, rounding: f32) -> egui::Response {
+    let desired_w = if min_size.x > 0.0 { min_size.x } else { (text.len() as f32 * 8.2 + 34.0).max(96.0) };
+    let desired_h = if min_size.y > 0.0 { min_size.y } else { 34.0 };
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(desired_w, desired_h), egui::Sense::click());
+    if ui.is_rect_visible(rect) {
+        let painter = ui.painter();
+        let boost = if resp.hovered() { 20u8 } else { 0u8 };
+        let s = Color32::from_rgba_unmultiplied(c_start.r().saturating_add(boost), c_start.g().saturating_add(boost), c_start.b().saturating_add(boost), c_start.a());
+        let e = Color32::from_rgba_unmultiplied(c_end.r().saturating_add(boost), c_end.g().saturating_add(boost), c_end.b().saturating_add(boost), c_end.a());
+        paint_gradient_rect(painter, rect, s, e, rounding);
+        painter.rect_stroke(
+            rect,
+            rounding,
+            Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, if resp.hovered() { 115 } else { 55 })),
+        );
+        let galley = painter.layout_no_wrap(text.to_string(), egui::FontId::proportional(13.5), Color32::WHITE);
+        let text_pos = rect.center() - galley.size() * 0.5;
+        painter.galley(text_pos, galley, Color32::WHITE);
+    }
+    resp
 }
 
 fn paint_liquid_backdrop(ctx: &egui::Context) {
@@ -207,7 +260,7 @@ fn paint_liquid_backdrop(ctx: &egui::Context) {
     }
     let painter = ctx.layer_painter(egui::LayerId::background());
 
-    // Smooth GPU vertex-interpolated purple gradient mesh (zero circular banding!)
+    // Reference dark canvas (#181728) with subtle #FF2CDF -> #2D27FF dark ambient glow
     let cols = 18usize;
     let rows = 12usize;
     let mut mesh = Mesh::default();
@@ -219,29 +272,30 @@ fn paint_liquid_backdrop(ctx: &egui::Context) {
             let u = c as f32 / cols as f32;
             let x = rect.left() + u * rect.width();
 
-            // Base obsidian-purple vertical + diagonal blend
-            let mut rf = 12.0 + 36.0 * (1.0 - v) * u + 26.0 * v * (1.0 - u);
-            let mut gf = 7.0 + 10.0 * (1.0 - v) + 8.0 * u * v;
-            let mut bf = 28.0 + 68.0 * (1.0 - v * 0.5) + 34.0 * u;
+            let mut rf = 22.0 + 10.0 * (1.0 - v) * (1.0 - u);
+            let mut gf = 20.0 + 4.0 * (1.0 - v);
+            let mut bf = 38.0 + 20.0 * u;
 
-            // Smooth Gaussian-like purple & magenta aurora glow fields
-            let d1 = ((u - 0.18).powi(2) + (v - 0.22).powi(2)) * 5.0;
+            // Subtle #FF2CDF magenta-purple glow top-left
+            let d1 = ((u - 0.14).powi(2) + (v - 0.18).powi(2)) * 5.0;
             let g1 = (-d1).exp();
-            rf += 82.0 * g1;
-            gf += 28.0 * g1;
-            bf += 145.0 * g1;
+            rf += 46.0 * g1;
+            gf += 6.0 * g1;
+            bf += 58.0 * g1;
 
-            let d2 = ((u - 0.84).powi(2) + (v - 0.28).powi(2)) * 4.5;
+            // Subtle #2D27FF deep violet-blue glow bottom-right
+            let d2 = ((u - 0.85).powi(2) + (v - 0.82).powi(2)) * 4.2;
             let g2 = (-d2).exp();
-            rf += 108.0 * g2;
-            gf += 26.0 * g2;
-            bf += 130.0 * g2;
+            rf += 18.0 * g2;
+            gf += 10.0 * g2;
+            bf += 72.0 * g2;
 
-            let d3 = ((u - 0.55).powi(2) + (v - 0.85).powi(2)) * 4.5;
+            // Subtle #FF0A6C crimson-violet glow top-right
+            let d3 = ((u - 0.86).powi(2) + (v - 0.20).powi(2)) * 5.2;
             let g3 = (-d3).exp();
-            rf += 52.0 * g3;
-            gf += 24.0 * g3;
-            bf += 120.0 * g3;
+            rf += 42.0 * g3;
+            gf += 4.0 * g3;
+            bf += 44.0 * g3;
 
             let col = Color32::from_rgb(
                 rf.clamp(0.0, 255.0) as u8,
@@ -446,23 +500,25 @@ impl eframe::App for ExBoostApp {
 
                         for (t, label) in nav_items {
                             let active = self.tab == t;
-                            let fill = if active {
-                                Color32::from_rgba_unmultiplied(147, 51, 234, 225)
+                            let clicked = if active {
+                                gradient_button(
+                                    ui,
+                                    label,
+                                    Color32::from_rgb(255, 44, 223), // #FF2CDF
+                                    Color32::from_rgb(45, 39, 255),  // #2D27FF
+                                    Vec2::new(ui.available_width(), 38.0),
+                                    12.0,
+                                )
+                                .clicked()
                             } else {
-                                Color32::from_rgba_unmultiplied(255, 255, 255, 9)
+                                let btn = egui::Button::new(RichText::new(label).size(13.5).strong().color(Color32::from_rgb(233, 228, 245)))
+                                    .fill(Color32::from_rgba_unmultiplied(255, 255, 255, 9))
+                                    .stroke(Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(216, 180, 254, 24)))
+                                    .min_size(Vec2::new(ui.available_width(), 38.0))
+                                    .rounding(12.0);
+                                ui.add(btn).clicked()
                             };
-                            let stroke = if active {
-                                Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(233, 213, 255, 200))
-                            } else {
-                                Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(216, 180, 254, 20))
-                            };
-                            let txt_col = if active { Color32::WHITE } else { Color32::from_rgb(233, 228, 245) };
-                            let btn = egui::Button::new(RichText::new(label).size(13.5).strong().color(txt_col))
-                                .fill(fill)
-                                .stroke(stroke)
-                                .min_size(Vec2::new(ui.available_width(), 38.0))
-                                .rounding(12.0);
-                            if ui.add(btn).clicked() {
+                            if clicked {
                                 self.tab = t;
                                 if t == Tab::Guide {
                                     self.refresh_tweaks();
@@ -508,41 +564,41 @@ impl ExBoostApp {
         let total_tweaks = self.tweaks.len().max(1);
         let score = (optimal_count * 100) / total_tweaks;
 
-        // Top Purple Liquid Glass Hero Card
-        glass_tint_card(Color32::from_rgb(147, 51, 234)).show(ui, |ui| {
+        // Top Dark Purple Gradient Hero Card (#FF2CDF -> #2D27FF border + rich dark surface)
+        glass_tint_card(Color32::from_rgb(132, 34, 218)).show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
                     ui.heading(RichText::new(self.tr("Sistem & Donanım Panosu", "System & Hardware Dashboard")).size(22.0).strong().color(Color32::WHITE));
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
-                        glass_pill(ui, &hw.tier_label, Color32::from_rgb(196, 181, 253));
-                        glass_pill(ui, if hw.is_laptop { "Laptop Modu" } else { "Masaüstü Modu" }, Color32::from_rgb(240, 171, 252));
+                        glass_pill(ui, &hw.tier_label, Color32::from_rgb(255, 118, 236));
+                        glass_pill(ui, if hw.is_laptop { "Laptop Modu" } else { "Masaüstü Modu" }, Color32::from_rgb(147, 155, 255));
                     });
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    glass_pill(ui, &format!("⚡ Skor: %{score}"), Color32::from_rgb(216, 180, 254));
+                    glass_pill(ui, &format!("⚡ Skor: %{score}"), Color32::from_rgb(255, 110, 230));
                 });
             });
         });
         ui.add_space(12.0);
 
-        // Live Tinted Purple/Violet Glass Metric Cards
+        // Live Tinted Dark Purple Gradient Metric Cards
         ui.columns(3, |cols| {
-            glass_tint_card(Color32::from_rgb(139, 92, 246)).show(&mut cols[0], |ui| {
-                ui.label(RichText::new("CPU Kullanımı").size(12.0).color(Color32::from_rgb(221, 214, 254)));
-                ui.label(RichText::new(format!("{:.1}%", hw.cpu_usage)).size(26.0).strong().color(Color32::from_rgb(196, 181, 253)));
+            glass_tint_card(Color32::from_rgb(185, 40, 220)).show(&mut cols[0], |ui| {
+                ui.label(RichText::new("CPU Kullanımı").size(12.0).color(Color32::from_rgb(245, 195, 250)));
+                ui.label(RichText::new(format!("{:.1}%", hw.cpu_usage)).size(26.0).strong().color(Color32::from_rgb(255, 110, 235)));
                 ui.add_space(4.0);
-                draw_sparkline(ui, &self.cpu_history, Color32::from_rgb(167, 139, 250), 54.0);
+                draw_sparkline(ui, &self.cpu_history, Color32::from_rgb(255, 44, 223), 54.0);
             });
-            glass_tint_card(Color32::from_rgb(192, 38, 211)).show(&mut cols[1], |ui| {
-                ui.label(RichText::new("RAM Kullanımı").size(12.0).color(Color32::from_rgb(245, 208, 254)));
-                ui.label(RichText::new(format!("{:.1} / {:.1} GB", hw.ram_used_gb, hw.ram_total_gb)).size(26.0).strong().color(Color32::from_rgb(240, 171, 252)));
+            glass_tint_card(Color32::from_rgb(110, 48, 245)).show(&mut cols[1], |ui| {
+                ui.label(RichText::new("RAM Kullanımı").size(12.0).color(Color32::from_rgb(214, 200, 255)));
+                ui.label(RichText::new(format!("{:.1} / {:.1} GB", hw.ram_used_gb, hw.ram_total_gb)).size(26.0).strong().color(Color32::from_rgb(165, 145, 255)));
                 ui.add_space(4.0);
-                draw_sparkline(ui, &self.ram_history, Color32::from_rgb(217, 70, 239), 54.0);
+                draw_sparkline(ui, &self.ram_history, Color32::from_rgb(98, 92, 255), 54.0);
             });
-            glass_tint_card(Color32::from_rgb(99, 102, 241)).show(&mut cols[2], |ui| {
-                ui.label(RichText::new("Disk Alanı (C:)").size(12.0).color(Color32::from_rgb(199, 210, 254)));
-                ui.label(RichText::new(format!("{:.0} GB Boş", hw.disk_free_gb)).size(26.0).strong().color(Color32::from_rgb(165, 180, 252)));
+            glass_tint_card(Color32::from_rgb(215, 22, 128)).show(&mut cols[2], |ui| {
+                ui.label(RichText::new("Disk Alanı (C:)").size(12.0).color(Color32::from_rgb(255, 190, 222)));
+                ui.label(RichText::new(format!("{:.0} GB Boş", hw.disk_free_gb)).size(26.0).strong().color(Color32::from_rgb(255, 110, 178)));
                 let used_frac = if hw.disk_total_gb > 0.0 {
                     (hw.disk_total_gb - hw.disk_free_gb) / hw.disk_total_gb
                 } else {
@@ -576,11 +632,11 @@ impl ExBoostApp {
 
         ui.add_space(12.0);
         ui.horizontal(|ui| {
-            if ui.add(egui::Button::new(RichText::new("✦ Donanıma Özel Rehbere Git").size(14.0).strong().color(Color32::WHITE)).fill(Color32::from_rgb(147, 51, 234)).rounding(12.0)).clicked() {
+            if gradient_button(ui, "✦ Donanıma Özel Rehbere Git", Color32::from_rgb(255, 44, 223), Color32::from_rgb(45, 39, 255), Vec2::new(230.0, 38.0), 12.0).clicked() {
                 self.refresh_tweaks();
                 self.tab = Tab::Guide;
             }
-            if ui.add(egui::Button::new(RichText::new("◈ Hızlı Temizlik Tara").size(14.0)).rounding(12.0)).clicked() {
+            if ui.add(egui::Button::new(RichText::new("◈ Hızlı Temizlik Tara").size(14.0)).min_size(Vec2::new(175.0, 38.0)).rounding(12.0)).clicked() {
                 scan_targets(&mut self.clean_targets);
                 let total: u64 = self.clean_targets.iter().map(|t| t.bytes_found).sum();
                 self.clean_status = format!("Bulunan temizlenebilir alan: {}", format_bytes(total));
@@ -596,7 +652,7 @@ impl ExBoostApp {
         ui.add_space(10.0);
 
         ui.horizontal(|ui| {
-            if ui.add(egui::Button::new(RichText::new("⚡ Seçilenleri Uygula").strong().color(Color32::WHITE)).fill(Color32::from_rgb(147, 51, 234))).clicked() {
+            if gradient_button(ui, "⚡ Seçilenleri Uygula", Color32::from_rgb(255, 44, 223), Color32::from_rgb(45, 39, 255), Vec2::new(180.0, 36.0), 11.0).clicked() {
                 self.tweak_logs = apply_selected_tweaks(&self.tweaks, &hw);
                 self.refresh_tweaks();
             }
@@ -658,12 +714,12 @@ impl ExBoostApp {
         ui.add_space(10.0);
 
         ui.horizontal(|ui| {
-            if ui.add(egui::Button::new(RichText::new("◈ Tara").strong().color(Color32::WHITE)).fill(Color32::from_rgb(124, 58, 237))).clicked() {
+            if gradient_button(ui, "◈ Tara", Color32::from_rgb(255, 10, 108), Color32::from_rgb(45, 39, 255), Vec2::new(110.0, 34.0), 11.0).clicked() {
                 scan_targets(&mut self.clean_targets);
                 let total: u64 = self.clean_targets.iter().map(|t| t.bytes_found).sum();
                 self.clean_status = format!("Bulunan temizlenebilir alan: {}", format_bytes(total));
             }
-            if ui.add(egui::Button::new(RichText::new("✦ Seçilenleri Temizle").strong().color(Color32::WHITE)).fill(Color32::from_rgb(147, 51, 234))).clicked() {
+            if gradient_button(ui, "✦ Seçilenleri Temizle", Color32::from_rgb(255, 44, 223), Color32::from_rgb(0, 20, 255), Vec2::new(178.0, 34.0), 11.0).clicked() {
                 let res = clean_selected_targets(&self.clean_targets);
                 scan_targets(&mut self.clean_targets);
                 self.clean_status = format!(
@@ -762,7 +818,7 @@ impl ExBoostApp {
 
         card_frame().show(ui, |ui| {
             ui.horizontal(|ui| {
-                if ui.add(egui::Button::new(RichText::new("✦ DNS Önbelleği Temizle").strong().color(Color32::WHITE)).fill(Color32::from_rgb(147, 51, 234))).clicked() {
+                if gradient_button(ui, "✦ DNS Önbelleği Temizle", Color32::from_rgb(255, 44, 223), Color32::from_rgb(45, 39, 255), Vec2::new(205.0, 34.0), 11.0).clicked() {
                     match flush_dns_cache() {
                         Ok(msg) => self.net_status = format!("✓ {msg}"),
                         Err(e) => self.net_status = format!("! {e}"),
@@ -839,7 +895,7 @@ impl ExBoostApp {
             }
             let busy = *self.disk_busy.lock().unwrap();
             ui.add_enabled_ui(!busy, |ui| {
-                if ui.add(egui::Button::new(RichText::new("✦ En Büyük 25 Dosyayı Bul").strong().color(Color32::WHITE)).fill(Color32::from_rgb(147, 51, 234))).clicked() {
+                if gradient_button(ui, "✦ En Büyük 25 Dosyayı Bul", Color32::from_rgb(255, 44, 223), Color32::from_rgb(45, 39, 255), Vec2::new(210.0, 34.0), 11.0).clicked() {
                     let root = self.disk_root.clone();
                     let out_arc = Arc::clone(&self.large_files);
                     let busy_arc = Arc::clone(&self.disk_busy);
