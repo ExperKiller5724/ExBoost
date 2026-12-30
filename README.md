@@ -2,7 +2,7 @@
 
 **🇹🇷 Türkçe** | [🇬🇧 English](README.en.md)
 
-![Version](https://img.shields.io/badge/version-1.0.0-10b981)
+![Version](https://img.shields.io/badge/version-1.1.0-10b981)
 ![Language](https://img.shields.io/badge/Rust-1.101-orange?logo=rust)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078d4)
 ![License](https://img.shields.io/badge/license-MIT-3b82f6)

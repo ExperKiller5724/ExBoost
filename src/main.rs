@@ -10,6 +10,7 @@ mod startup;
 use cleaner::{build_clean_targets, clean_selected_targets, scan_targets, CleanTarget};
 use disk::{find_largest_files, LargeFileEntry};
 use eframe::egui::{self, Color32, RichText, Rounding, Stroke, Vec2};
+use eframe::epaint::Shadow;
 use hardware::{detect_full_hardware, detect_live_metrics, HardwareProfile};
 use network::{flush_dns_cache, ping_host, PingTargetResult};
 use optimizer::{
@@ -147,17 +148,63 @@ impl ExBoostApp {
 
 fn configure_style(ctx: &egui::Context) {
     let mut visuals = egui::Visuals::dark();
-    visuals.window_fill = Color32::from_rgb(11, 15, 23);
-    visuals.panel_fill = Color32::from_rgb(11, 15, 23);
-    visuals.faint_bg_color = Color32::from_rgb(19, 25, 36);
-    visuals.extreme_bg_color = Color32::from_rgb(15, 20, 30);
-    visuals.widgets.noninteractive.bg_fill = Color32::from_rgb(19, 25, 36);
-    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, Color32::from_rgb(35, 45, 65));
-    visuals.widgets.inactive.bg_fill = Color32::from_rgb(28, 36, 52);
-    visuals.widgets.hovered.bg_fill = Color32::from_rgb(42, 56, 80);
-    visuals.widgets.active.bg_fill = Color32::from_rgb(16, 185, 129);
-    visuals.selection.bg_fill = Color32::from_rgb(16, 185, 129);
-    ctx.set_visuals(visuals);
+    visuals.window_fill = Color32::from_rgb(7, 11, 20);
+    visuals.panel_fill = Color32::TRANSPARENT;
+    visuals.faint_bg_color = Color32::from_rgba_unmultiplied(24, 34, 54, 150);
+    visuals.extreme_bg_color = Color32::from_rgba_unmultiplied(12, 18, 30, 190);
+
+    // Liquid glass widget styling (pill corners + frosted translucency)
+    visuals.widgets.noninteractive.bg_fill = Color32::from_rgba_unmultiplied(22, 31, 48, 165);
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 26));
+    visuals.widgets.noninteractive.rounding = Rounding::same(12.0);
+
+    visuals.widgets.inactive.bg_fill = Color32::from_rgba_unmultiplied(255, 255, 255, 18);
+    visuals.widgets.inactive.weak_bg_fill = Color32::from_rgba_unmultiplied(255, 255, 255, 14);
+    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 28));
+    visuals.widgets.inactive.rounding = Rounding::same(10.0);
+
+    visuals.widgets.hovered.bg_fill = Color32::from_rgba_unmultiplied(255, 255, 255, 34);
+    visuals.widgets.hovered.weak_bg_fill = Color32::from_rgba_unmultiplied(255, 255, 255, 28);
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(110, 231, 183, 140));
+    visuals.widgets.hovered.rounding = Rounding::same(10.0);
+
+    visuals.widgets.active.bg_fill = Color32::from_rgba_unmultiplied(16, 185, 129, 210);
+    visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 110));
+    visuals.widgets.active.rounding = Rounding::same(10.0);
+
+    visuals.selection.bg_fill = Color32::from_rgba_unmultiplied(16, 185, 129, 195);
+    visuals.selection.stroke = Stroke::new(1.0_f32, Color32::from_rgb(167, 243, 208));
+
+    let mut style = (*ctx.style()).clone();
+    style.spacing.button_padding = Vec2::new(14.0, 8.0);
+    style.spacing.item_spacing = Vec2::new(10.0, 8.0);
+    style.visuals = visuals;
+    ctx.set_style(style);
+}
+
+fn paint_liquid_backdrop(ctx: &egui::Context) {
+    let rect = ctx.screen_rect();
+    let painter = ctx.layer_painter(egui::LayerId::background());
+    painter.rect_filled(rect, 0.0, Color32::from_rgb(7, 11, 20));
+
+    // Soft ambient aurora orbs visible through frosted glass cards
+    let orbs = [
+        (egui::pos2(rect.left() + rect.width() * 0.16, rect.top() + rect.height() * 0.18), rect.width() * 0.34, Color32::from_rgb(16, 185, 129)),
+        (egui::pos2(rect.right() - rect.width() * 0.14, rect.top() + rect.height() * 0.24), rect.width() * 0.36, Color32::from_rgb(56, 189, 248)),
+        (egui::pos2(rect.left() + rect.width() * 0.52, rect.bottom() - rect.height() * 0.10), rect.width() * 0.38, Color32::from_rgb(99, 102, 241)),
+        (egui::pos2(rect.right() - rect.width() * 0.22, rect.bottom() - rect.height() * 0.18), rect.width() * 0.28, Color32::from_rgb(168, 85, 247)),
+    ];
+    for (center, max_r, col) in orbs {
+        for step in (1..=6).rev() {
+            let frac = step as f32 / 6.0;
+            let alpha = ((1.0 - frac) * 18.0 + 4.0) as u8;
+            painter.circle_filled(
+                center,
+                max_r * frac,
+                Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), alpha),
+            );
+        }
+    }
 }
 
 fn format_bytes(b: u64) -> String {
@@ -175,17 +222,62 @@ fn format_bytes(b: u64) -> String {
 
 fn card_frame() -> egui::Frame {
     egui::Frame::none()
-        .fill(Color32::from_rgb(19, 25, 36))
-        .stroke(Stroke::new(1.0_f32, Color32::from_rgb(34, 44, 64)))
-        .rounding(Rounding::same(10.0))
-        .inner_margin(egui::Margin::same(14.0))
+        .fill(Color32::from_rgba_unmultiplied(20, 29, 46, 178))
+        .stroke(Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 34)))
+        .rounding(Rounding::same(16.0))
+        .inner_margin(egui::Margin::same(16.0))
+        .shadow(Shadow {
+            offset: Vec2::new(0.0, 10.0),
+            blur: 22.0,
+            spread: 0.0,
+            color: Color32::from_rgba_unmultiplied(0, 0, 0, 95),
+        })
+}
+
+fn glass_tint_card(tint: Color32) -> egui::Frame {
+    egui::Frame::none()
+        .fill(Color32::from_rgba_unmultiplied(
+            ((20u16 * 3 + tint.r() as u16) / 4) as u8,
+            ((29u16 * 3 + tint.g() as u16) / 4) as u8,
+            ((46u16 * 3 + tint.b() as u16) / 4) as u8,
+            188,
+        ))
+        .stroke(Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(tint.r(), tint.g(), tint.b(), 85)))
+        .rounding(Rounding::same(16.0))
+        .inner_margin(egui::Margin::same(16.0))
+        .shadow(Shadow {
+            offset: Vec2::new(0.0, 10.0),
+            blur: 22.0,
+            spread: 0.0,
+            color: Color32::from_rgba_unmultiplied(0, 0, 0, 95),
+        })
+}
+
+fn glass_pill(ui: &mut egui::Ui, text: &str, col: Color32) {
+    egui::Frame::none()
+        .fill(Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), 36))
+        .stroke(Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), 110)))
+        .rounding(Rounding::same(20.0))
+        .inner_margin(egui::Margin::symmetric(10.0, 4.0))
+        .show(ui, |ui| {
+            ui.label(RichText::new(text).size(11.5).strong().color(col));
+        });
 }
 
 fn draw_sparkline(ui: &mut egui::Ui, data: &VecDeque<f32>, color: Color32, height: f32) {
     let desired = Vec2::new(ui.available_width(), height);
     let (rect, _) = ui.allocate_exact_size(desired, egui::Sense::hover());
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 6.0, Color32::from_rgb(13, 17, 25));
+    painter.rect_filled(
+        rect,
+        10.0,
+        Color32::from_rgba_unmultiplied(10, 15, 26, 155),
+    );
+    painter.rect_stroke(
+        rect,
+        10.0,
+        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 18)),
+    );
 
     if data.len() < 2 {
         return;
@@ -197,15 +289,33 @@ fn draw_sparkline(ui: &mut egui::Ui, data: &VecDeque<f32>, color: Color32, heigh
         .map(|(i, val)| {
             let x = rect.left() + i as f32 * step;
             let clamped = val.clamp(0.0, 100.0) / 100.0;
-            let y = rect.bottom() - clamped * (rect.height() - 6.0) - 3.0;
+            let y = rect.bottom() - clamped * (rect.height() - 10.0) - 5.0;
             egui::pos2(x, y)
         })
         .collect();
-    painter.add(egui::Shape::line(pts, Stroke::new(2.0_f32, color)));
+
+    // Soft translucent area under the curve
+    let mut area = pts.clone();
+    area.push(egui::pos2(rect.right(), rect.bottom() - 2.0));
+    area.push(egui::pos2(rect.left(), rect.bottom() - 2.0));
+    painter.add(egui::Shape::convex_polygon(
+        area,
+        Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 28),
+        Stroke::NONE,
+    ));
+    painter.add(egui::Shape::line(
+        pts.clone(),
+        Stroke::new(4.5_f32, Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 45)),
+    ));
+    painter.add(egui::Shape::line(pts.clone(), Stroke::new(2.0_f32, color)));
+    if let Some(&last) = pts.last() {
+        painter.circle_filled(last, 3.5, Color32::WHITE);
+    }
 }
 
 impl eframe::App for ExBoostApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        paint_liquid_backdrop(ctx);
         if self.last_refresh.elapsed() >= Duration::from_millis(900) {
             self.last_refresh = Instant::now();
             if let Ok(mut hw) = self.hw.lock() {
@@ -237,16 +347,31 @@ impl eframe::App for ExBoostApp {
         }
         ctx.request_repaint_after(Duration::from_millis(500));
 
-        // Left Sidebar
+        // Floating Frosted Glass Sidebar
         egui::SidePanel::left("sidebar")
             .resizable(false)
-            .exact_width(215.0)
-            .frame(egui::Frame::none().fill(Color32::from_rgb(15, 20, 30)).inner_margin(egui::Margin::same(14.0)))
+            .exact_width(226.0)
+            .frame(
+                egui::Frame::none()
+                    .fill(Color32::from_rgba_unmultiplied(15, 22, 36, 185))
+                    .stroke(Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 28)))
+                    .rounding(Rounding::same(18.0))
+                    .outer_margin(egui::Margin { left: 12.0, right: 0.0, top: 12.0, bottom: 12.0 })
+                    .inner_margin(egui::Margin::same(16.0))
+                    .shadow(Shadow {
+                        offset: Vec2::new(0.0, 12.0),
+                        blur: 24.0,
+                        spread: 0.0,
+                        color: Color32::from_rgba_unmultiplied(0, 0, 0, 100),
+                    }),
+            )
             .show(ctx, |ui| {
-                ui.add_space(6.0);
-                ui.label(RichText::new("⚡ ExBoost").size(22.0).strong().color(Color32::from_rgb(16, 185, 129)));
-                ui.label(RichText::new("Rust Hardware Optimizer v1.0").size(11.0).color(Color32::from_rgb(148, 163, 184)));
-                ui.add_space(18.0);
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("⚡ ExBoost").size(22.0).strong().color(Color32::from_rgb(110, 231, 183)));
+                });
+                ui.label(RichText::new("Liquid Glass Optimizer v1.1").size(11.0).color(Color32::from_rgb(148, 163, 184)));
+                ui.add_space(16.0);
 
                 let nav_items = [
                     (Tab::Dashboard, self.tr("📊  Pano & Donanım", "📊  Dashboard")),
@@ -261,26 +386,33 @@ impl eframe::App for ExBoostApp {
                 for (t, label) in nav_items {
                     let active = self.tab == t;
                     let fill = if active {
-                        Color32::from_rgb(16, 185, 129)
+                        Color32::from_rgba_unmultiplied(16, 185, 129, 215)
                     } else {
-                        Color32::TRANSPARENT
+                        Color32::from_rgba_unmultiplied(255, 255, 255, 8)
                     };
-                    let txt_col = if active { Color32::BLACK } else { Color32::from_rgb(226, 232, 240) };
+                    let stroke = if active {
+                        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(167, 243, 208, 190))
+                    } else {
+                        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 14))
+                    };
+                    let txt_col = if active { Color32::from_rgb(6, 18, 14) } else { Color32::from_rgb(226, 232, 240) };
                     let btn = egui::Button::new(RichText::new(label).size(13.5).strong().color(txt_col))
                         .fill(fill)
-                        .min_size(Vec2::new(ui.available_width(), 36.0))
-                        .rounding(8.0);
+                        .stroke(stroke)
+                        .min_size(Vec2::new(ui.available_width(), 38.0))
+                        .rounding(12.0);
                     if ui.add(btn).clicked() {
                         self.tab = t;
                         if t == Tab::Guide {
                             self.refresh_tweaks();
                         }
                     }
-                    ui.add_space(4.0);
+                    ui.add_space(5.0);
                 }
 
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-                    ui.label(RichText::new("ExperKiller5724/ExBoost").size(10.5).color(Color32::from_rgb(100, 116, 139)));
+                    ui.label(RichText::new("ExperKiller5724/ExBoost").size(10.5).color(Color32::from_rgb(120, 136, 158)));
+                    ui.add_space(4.0);
                     ui.horizontal(|ui| {
                         if ui.selectable_label(self.lang == Lang::Tr, "TR").clicked() {
                             self.lang = Lang::Tr;
@@ -292,9 +424,9 @@ impl eframe::App for ExBoostApp {
                 });
             });
 
-        // Main Content
+        // Transparent Main Content over Aurora Canvas
         egui::CentralPanel::default()
-            .frame(egui::Frame::none().fill(Color32::from_rgb(11, 15, 23)).inner_margin(egui::Margin::same(18.0)))
+            .frame(egui::Frame::none().fill(Color32::TRANSPARENT).inner_margin(egui::Margin::same(16.0)))
             .show(ctx, |ui| match self.tab {
                 Tab::Dashboard => self.ui_dashboard(ui),
                 Tab::Guide => self.ui_guide(ui),
@@ -314,68 +446,79 @@ impl ExBoostApp {
         let total_tweaks = self.tweaks.len().max(1);
         let score = (optimal_count * 100) / total_tweaks;
 
-        ui.horizontal(|ui| {
-            ui.heading(RichText::new(self.tr("Sistem & Donanım Panosu", "System & Hardware Dashboard")).size(22.0).strong());
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(RichText::new(format!("Optimizasyon Skoru: %{score}")).size(14.0).strong().color(Color32::from_rgb(16, 185, 129)));
+        // Top Liquid Glass Hero Card
+        glass_tint_card(Color32::from_rgb(16, 185, 129)).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.heading(RichText::new(self.tr("Sistem & Donanım Panosu", "System & Hardware Dashboard")).size(22.0).strong().color(Color32::WHITE));
+                    ui.add_space(4.0);
+                    ui.horizontal(|ui| {
+                        glass_pill(ui, &hw.tier_label, Color32::from_rgb(96, 165, 250));
+                        glass_pill(ui, if hw.is_laptop { "Laptop Modu" } else { "Masaüstü Modu" }, Color32::from_rgb(167, 139, 250));
+                    });
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    glass_pill(ui, &format!("⚡ Skor: %{score}"), Color32::from_rgb(52, 211, 153));
+                });
             });
         });
-        ui.label(RichText::new(&hw.tier_label).size(12.5).color(Color32::from_rgb(96, 165, 250)));
         ui.add_space(12.0);
 
-        // Live metrics row
+        // Live Tinted Glass Metric Cards
         ui.columns(3, |cols| {
-            card_frame().show(&mut cols[0], |ui| {
-                ui.label(RichText::new("CPU Kullanımı").size(12.0).color(Color32::GRAY));
-                ui.label(RichText::new(format!("{:.1}%", hw.cpu_usage)).size(24.0).strong().color(Color32::from_rgb(59, 130, 246)));
-                draw_sparkline(ui, &self.cpu_history, Color32::from_rgb(59, 130, 246), 46.0);
+            glass_tint_card(Color32::from_rgb(59, 130, 246)).show(&mut cols[0], |ui| {
+                ui.label(RichText::new("CPU Kullanımı").size(12.0).color(Color32::from_rgb(186, 206, 235)));
+                ui.label(RichText::new(format!("{:.1}%", hw.cpu_usage)).size(26.0).strong().color(Color32::from_rgb(96, 165, 250)));
+                ui.add_space(4.0);
+                draw_sparkline(ui, &self.cpu_history, Color32::from_rgb(59, 130, 246), 54.0);
             });
-            card_frame().show(&mut cols[1], |ui| {
-                ui.label(RichText::new("RAM Kullanımı").size(12.0).color(Color32::GRAY));
-                ui.label(RichText::new(format!("{:.1} / {:.1} GB", hw.ram_used_gb, hw.ram_total_gb)).size(24.0).strong().color(Color32::from_rgb(16, 185, 129)));
-                draw_sparkline(ui, &self.ram_history, Color32::from_rgb(16, 185, 129), 46.0);
+            glass_tint_card(Color32::from_rgb(16, 185, 129)).show(&mut cols[1], |ui| {
+                ui.label(RichText::new("RAM Kullanımı").size(12.0).color(Color32::from_rgb(167, 243, 208)));
+                ui.label(RichText::new(format!("{:.1} / {:.1} GB", hw.ram_used_gb, hw.ram_total_gb)).size(26.0).strong().color(Color32::from_rgb(52, 211, 153)));
+                ui.add_space(4.0);
+                draw_sparkline(ui, &self.ram_history, Color32::from_rgb(16, 185, 129), 54.0);
             });
-            card_frame().show(&mut cols[2], |ui| {
-                ui.label(RichText::new("Disk (C:)").size(12.0).color(Color32::GRAY));
-                ui.label(RichText::new(format!("{:.0} GB Boş", hw.disk_free_gb)).size(24.0).strong().color(Color32::from_rgb(245, 158, 11)));
+            glass_tint_card(Color32::from_rgb(245, 158, 11)).show(&mut cols[2], |ui| {
+                ui.label(RichText::new("Disk Alanı (C:)").size(12.0).color(Color32::from_rgb(253, 230, 138)));
+                ui.label(RichText::new(format!("{:.0} GB Boş", hw.disk_free_gb)).size(26.0).strong().color(Color32::from_rgb(251, 191, 36)));
                 let used_frac = if hw.disk_total_gb > 0.0 {
                     (hw.disk_total_gb - hw.disk_free_gb) / hw.disk_total_gb
                 } else {
                     0.0
                 };
-                ui.add_space(10.0);
-                ui.add(egui::ProgressBar::new(used_frac).text(format!("{:.0} / {:.0} GB", hw.disk_total_gb - hw.disk_free_gb, hw.disk_total_gb)));
-                ui.add_space(14.0);
+                ui.add_space(12.0);
+                ui.add(egui::ProgressBar::new(used_frac).rounding(8.0).text(format!("{:.0} / {:.0} GB", hw.disk_total_gb - hw.disk_free_gb, hw.disk_total_gb)));
+                ui.add_space(18.0);
             });
         });
 
         ui.add_space(12.0);
         card_frame().show(ui, |ui| {
-            ui.label(RichText::new(self.tr("Algılanan Donanım Profili", "Detected Hardware Profile")).size(15.0).strong());
-            ui.add_space(6.0);
-            egui::Grid::new("hw_grid").num_columns(2).spacing([20.0, 6.0]).show(ui, |ui| {
-                ui.label(RichText::new("İşlemci (CPU):").color(Color32::GRAY));
-                ui.label(format!("{} ({} çekirdek / {} iş parçacığı)", hw.cpu_name, hw.cpu_cores, hw.cpu_threads));
+            ui.label(RichText::new(self.tr("Algılanan Donanım Profili", "Detected Hardware Profile")).size(15.0).strong().color(Color32::WHITE));
+            ui.add_space(8.0);
+            egui::Grid::new("hw_grid").num_columns(2).spacing([24.0, 8.0]).show(ui, |ui| {
+                ui.label(RichText::new("İşlemci (CPU):").color(Color32::from_rgb(148, 163, 184)));
+                ui.label(RichText::new(format!("{} ({} çekirdek / {} iş parçacığı)", hw.cpu_name, hw.cpu_cores, hw.cpu_threads)).color(Color32::WHITE));
                 ui.end_row();
-                ui.label(RichText::new("Ekran Kartı (GPU):").color(Color32::GRAY));
-                ui.label(format!("{} ({})", hw.gpu_name, hw.gpu_vendor));
+                ui.label(RichText::new("Ekran Kartı (GPU):").color(Color32::from_rgb(148, 163, 184)));
+                ui.label(RichText::new(format!("{} ({})", hw.gpu_name, hw.gpu_vendor)).color(Color32::WHITE));
                 ui.end_row();
-                ui.label(RichText::new("Sistem Türü & Disk:").color(Color32::GRAY));
-                ui.label(format!("{}  •  {}", if hw.is_laptop { "Laptop (Batarya)" } else { "Masaüstü" }, hw.primary_disk_type));
+                ui.label(RichText::new("Sistem Türü & Disk:").color(Color32::from_rgb(148, 163, 184)));
+                ui.label(RichText::new(format!("{}  •  {}", if hw.is_laptop { "Laptop (Batarya)" } else { "Masaüstü" }, hw.primary_disk_type)).color(Color32::WHITE));
                 ui.end_row();
-                ui.label(RichText::new("İşletim Sistemi:").color(Color32::GRAY));
-                ui.label(format!("{}  •  Uptime: {:.1} saat", hw.os_name, hw.uptime_hours));
+                ui.label(RichText::new("İşletim Sistemi:").color(Color32::from_rgb(148, 163, 184)));
+                ui.label(RichText::new(format!("{}  •  Uptime: {:.1} saat", hw.os_name, hw.uptime_hours)).color(Color32::WHITE));
                 ui.end_row();
             });
         });
 
         ui.add_space(12.0);
         ui.horizontal(|ui| {
-            if ui.button(RichText::new("🧭 Donanıma Özel Rehbere Git").size(14.0)).clicked() {
+            if ui.add(egui::Button::new(RichText::new("🧭 Donanıma Özel Rehbere Git").size(14.0).strong().color(Color32::from_rgb(6, 18, 14))).fill(Color32::from_rgb(16, 185, 129)).rounding(12.0)).clicked() {
                 self.refresh_tweaks();
                 self.tab = Tab::Guide;
             }
-            if ui.button(RichText::new("🧹 Hızlı Temizlik Tara").size(14.0)).clicked() {
+            if ui.add(egui::Button::new(RichText::new("🧹 Hızlı Temizlik Tara").size(14.0)).rounding(12.0)).clicked() {
                 scan_targets(&mut self.clean_targets);
                 let total: u64 = self.clean_targets.iter().map(|t| t.bytes_found).sum();
                 self.clean_status = format!("Bulunan temizlenebilir alan: {}", format_bytes(total));
